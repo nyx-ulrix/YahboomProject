@@ -1,4 +1,4 @@
-x# ============================================================
+# ============================================================
 # Unified .gitignore for Yahboom Project
 # ============================================================
 
@@ -109,3 +109,6 @@ htmlcov/
 dist/
 build/
 Yahboom Dashboard/backend/slam_map.json
+
+## Dashboard secrets
+"Yahboom Dashboard"/.env
