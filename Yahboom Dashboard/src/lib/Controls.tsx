@@ -200,8 +200,12 @@ export function sendDashboardBottleStop(): void {
   })();
 }
 
+/** When auto_on was last sent; drive-status polls ignore older "auto off" reports. */
+export let lastAutoOnAt = 0;
+
 export function sendCommand(command: BotCommand, source?: CommandSource): void {
   const state = useMetricsStore.getState();
+  if (command === 'auto_on') lastAutoOnAt = Date.now();
 
   // Cloud-aware bottle stop — auto_off then stop; freeze test-bench timer via notify hook.
   if (command === 'stop' && source === 'stop_label') {

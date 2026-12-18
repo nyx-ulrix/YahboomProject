@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_BROKER_HOST, useMetricsStore, usePickerStore, useSettingsStore } from './store';
-import { sendCommand, sendCameraCommand, setEstopState, vecToCameraCommand, type BotCommand } from '../lib/Controls';
+import { lastAutoOnAt, sendCommand, sendCameraCommand, setEstopState, vecToCameraCommand, type BotCommand } from '../lib/Controls';
 import { connectBroker } from '../lib/Connections';
 import {
   processVitStatusForStopLabelEstop,
@@ -341,7 +341,8 @@ export function useDriveStatusPoll() {
           driveStatus: data.status || data.state || data.raw || 'unknown',
         };
         // Pi reported auto off — clear client latch so manual drive works again.
-        if (data.auto_mode === false) {
+        // Skip right after auto_on: that report may predate the Pi's ack.
+        if (data.auto_mode === false && Date.now() - lastAutoOnAt > 1500) {
           patch.autoMode = false;
           patch.autoRunning = false;
         }
