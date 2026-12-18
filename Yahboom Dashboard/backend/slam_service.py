@@ -249,9 +249,10 @@ class CartographerSLAM:
         if len(occ) == 0:
             return False
 
-        # (row, col) → local (x, y):  col right = +x,  row up = +y (flip rows)
-        lx = (occ[:, 1] - cx) * grid_res
-        ly = (cy - occ[:, 0]) * grid_res
+        # mqtt_ros_node.build_grid layout: row up = +x (forward), col right = +y
+        # (ROS left), so local (x, y) = (cy - row, col - cx).
+        lx = (cy - occ[:, 0]) * grid_res
+        ly = (occ[:, 1] - cx) * grid_res
 
         d    = np.hypot(lx, ly)
         mask = (d >= _MIN_RANGE_M) & (d <= _MAX_RANGE_M)
