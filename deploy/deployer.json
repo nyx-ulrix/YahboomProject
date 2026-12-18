@@ -1,0 +1,11 @@
+{
+  "name": "yahboom-robot",
+  "type": "python",
+  "build": "cd \"Yahboom Dashboard\" && npm ci && npm run build && python -m pip install -r requirements-demo.txt",
+  "start": "cd \"Yahboom Dashboard/backend\" && SIM_ROBOT=1 python main.py",
+  "port_env": "FLASK_PORT",
+  "health": "/api/status",
+  "byo_keys": false,
+  "env_needed": [],
+  "notes": "Runs the dashboard against the built-in simulated robot (sim_robot.py): no hardware, no MQTT broker, no outbound connections. Flask serves the built frontend from Yahboom Dashboard/dist. Single process; uses Flask's threaded dev server."
+}

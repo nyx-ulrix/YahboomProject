@@ -165,6 +165,16 @@ export function RobotConnectionBar() {
         }}
       />
 
+      {defaultIp === 'sim' && (
+        <span
+          className="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-semibold tracking-wide"
+          style={{ background: 'var(--state-warning)', color: '#111' }}
+          title="Backend runs with SIM_ROBOT=1: a simulated robot, no hardware"
+        >
+          SIMULATED ROBOT
+        </span>
+      )}
+
       <div className="flex items-center gap-1 shrink-0">
         <button
           type="button"

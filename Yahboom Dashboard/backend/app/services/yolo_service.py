@@ -24,6 +24,7 @@ from config import (
     YOLO_IMGSZ,
     YOLO_MODEL_FILE,
     YOLO_READINGS_STALE_MS,
+    SIM_ROBOT,
 )
 
 log = logging.getLogger("yolo")
@@ -138,6 +139,9 @@ class YoloService:
         with self._lock:
             if self._model is not None:
                 return
+            if SIM_ROBOT:
+                self._model_error = "not available in the simulator (no camera)"
+                raise RuntimeError(self._model_error)
             try:
                 from ultralytics import YOLO
 

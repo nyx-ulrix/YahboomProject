@@ -9,7 +9,7 @@ import json
 from app.services.backhaul_delay import backhaul_delay, format_hop_suffix
 from config import (
     BROKER_PORT, CACHE_AWARE_READY_TOPIC, CAMERA_FRAME_TOPIC, COSSIM_TOPIC, DETECT_STATUS_TOPIC, DRIVE_STATUS_TOPIC, GRID_TOPIC, TOPIC, MQTT_TIMEOUT, PUBLISH_TIMEOUT,
-    SAFETY_TOPIC, EVENT_LOG_MAX, EVENT_LOG_MESSAGE_MAXLEN,
+    SAFETY_TOPIC, EVENT_LOG_MAX, EVENT_LOG_MESSAGE_MAXLEN, SIM_ROBOT,
 )
 
 
@@ -104,7 +104,8 @@ class MQTTService:
         Returns:
             tuple: (success: bool, message: str)
         """
-        self.broker_ip = ip.strip()
+        # Sim mode ignores the typed host so a public demo never reaches other hosts.
+        self.broker_ip = "sim" if SIM_ROBOT else ip.strip()
 
         if not self.broker_ip:
             return False, "Broker IP cannot be empty"

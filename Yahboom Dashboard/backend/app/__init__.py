@@ -2,12 +2,28 @@
 Yahboom Dashboard Backend Application
 """
 
-from flask import Flask
+from pathlib import Path
+
+from flask import Flask, send_from_directory
+
+# Built frontend (npm run build); served so one process can host the demo.
+DIST = Path(__file__).resolve().parents[2] / "dist"
 
 
 def create_app():
     """Application factory for creating Flask app instances"""
-    app = Flask(__name__)
+    app = Flask(__name__, static_folder=None)
+
+    @app.route("/", defaults={"path": ""})
+    @app.route("/<path:path>")
+    def frontend(path):
+        if path.startswith("api/"):
+            return {"error": "not found"}, 404
+        if path and (DIST / path).is_file():
+            return send_from_directory(DIST, path)
+        if (DIST / "index.html").is_file():
+            return send_from_directory(DIST, "index.html")
+        return "Frontend not built: run npm run build, or use npm run dev.", 404
 
     # Register blueprints
     from app.routes.bot_routes import bot_bp

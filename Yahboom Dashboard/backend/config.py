@@ -7,8 +7,11 @@ from dotenv import load_dotenv
 
 load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
 
+# SIM_ROBOT=1: no hardware; sim_robot.py replaces MQTT with an in-process bus.
+SIM_ROBOT = os.getenv("SIM_ROBOT", "").lower() in ("true", "1", "yes")
+
 # Yahboom WiFi / Raspberry Pi MQTT broker
-DEFAULT_BROKER_IP = os.getenv("MQTT_BROKER_IP", "raspberrypi.local")
+DEFAULT_BROKER_IP = "sim" if SIM_ROBOT else os.getenv("MQTT_BROKER_IP", "raspberrypi.local")
 BROKER_PORT = int(os.getenv("MQTT_BROKER_PORT", "1883"))
 TOPIC = os.getenv("MQTT_TOPIC", "yahboom/cmd")
 COSSIM_TOPIC = os.getenv("MQTT_COSSIM_TOPIC", "yahboom/cossim")

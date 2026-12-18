@@ -52,8 +52,13 @@ _ensure_dependencies()
 
 import socket
 
+from config import FLASK_HOST, FLASK_PORT, FLASK_DEBUG, SIM_ROBOT
+
+if SIM_ROBOT:  # must run before any service creates an MQTT client
+    import sim_robot
+    sim_robot.install()
+
 from app import create_app
-from config import FLASK_HOST, FLASK_PORT, FLASK_DEBUG
 
 
 def _port_in_use(port: int) -> bool:

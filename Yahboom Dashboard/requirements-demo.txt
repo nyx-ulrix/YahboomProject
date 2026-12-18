@@ -1,0 +1,8 @@
+# Minimal backend deps for the simulated-robot demo (SIM_ROBOT=1).
+# No torch / ultralytics: the demo has no camera, so YOLO and VIT stay idle.
+Flask==2.3.3
+paho-mqtt==1.6.1
+python-dotenv==1.0.0
+paramiko
+numpy
+scipy
