@@ -32,7 +32,7 @@ FLASK_DEBUG = os.getenv("FLASK_DEBUG", "false").lower() in ("true", "1", "yes")
 
 # Raspberry Pi SSH settings (legacy — cache_aware_ssh.py is unused; cache-aware runs in VIT.py)
 PI_SSH_USER = os.getenv("PI_SSH_USER",          "pi")
-PI_SSH_PASSWORD = os.getenv("PI_SSH_PASSWORD",      "")
+PI_SSH_PASSWORD = os.getenv("PI_SSH_PASSWORD", "")  # set in .env; no built-in default
 # optional: path to private key file
 PI_SSH_KEY_PATH = os.getenv("PI_SSH_KEY_PATH",      "")
 VIDEO_SERVER_PORT = int(os.getenv("VIDEO_SERVER_PORT", "8080"))
