@@ -1,4 +1,6 @@
-# Yahboom Project
+# Reference
+
+Detailed reference for the dashboard, backend API, settings and Pi scripts. Start with the [README](../README.md) and the [tutorials](tutorials.md).
 
 Monorepo for a Yahboom robot stack:
 
@@ -146,10 +148,11 @@ Live detection never encodes images on the dashboard host. The optional **Upload
 
 ## Environment
 
-A `.env` file in **`Yahboom Dashboard/`** configures both frontend and backend. Common variables:
+A `.env` file in **`Yahboom Dashboard/`** configures both frontend and backend. Copy `Yahboom Dashboard/.env.example` to `.env`; `.env` is gitignored and must never be committed. Common variables:
 
 | Variable | Purpose |
 |----------|---------|
+| `SIM_ROBOT` | `1` runs the built-in simulated robot instead of MQTT; see [simulator.md](simulator.md) |
 | `VITE_API_URL` | Backend URL for the Vite proxy (default `http://localhost:3000`) |
 | `MQTT_BROKER_IP` | Default Raspberry Pi MQTT broker (also used for startup auto-connect) |
 | `FLASK_PORT` | Flask listen port (default `3000`) |
