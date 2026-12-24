@@ -73,7 +73,7 @@ python3 VIT.py
 
 ### On the laptop
 
-1. Copy `Yahboom Dashboard/.env.example` to `Yahboom Dashboard/.env` and set at least `MQTT_BROKER_IP` (the Pi's IP or `raspberrypi.local`). Leave values empty to use the defaults in `backend/config.py`.
+1. Copy `Yahboom Dashboard/.env.example` to `Yahboom Dashboard/.env` and set at least `MQTT_BROKER_IP` (the Pi's IP or `raspberrypi.local`). Delete the lines you don't set, so the defaults in `backend/config.py` apply. A line left blank, such as `FLASK_PORT=`, stops the backend from starting.
 2. Install everything (this pulls PyTorch, Ultralytics and open_clip, so it takes a while):
 
    ```bash
@@ -94,19 +94,19 @@ python3 VIT.py
 
 ## 3. Run a stop-time experiment
 
-The **Stop-Time Test Bench** measures how long the robot takes to stop once it sees the target object, using the Pi's clock for every timestamp.
+The **Stop-Time Test Bench** (called Mission Test Bench in the widget picker) times a whole mission: from pressing START, through exploring, until the robot confirms it has stopped. To compare modes fairly, keep the start position and the object the same for every run. [How it is timed](implementation.md#stop-time-test-bench)
 
 1. Put the target bottle somewhere ahead of the robot.
 2. On the test bench choose a **Detection Mode**:
    - **YOLO**: the backend runs YOLOv8 on the camera frames (needs `ultralytics`).
    - **Cache Aware Offloading**: the Pi checks embeddings against its own cache and stops itself on a hit; misses are matched in the browser. START unlocks once the Pi reports `Cao_Ready`.
    The dashboard switches to the matching layout (Stop Test YOLO or Stop Test CAO).
-3. Choose the **network type** and the **Stop Target** category, and set **Stop Similarity (%)**.
-4. Press **START**. The robot starts exploring (`auto_on`). The bench records command time, movement start and stop time, and who stopped it (Cache Stop, Edge Stop, YOLO Stop or Manual).
-5. Measure the stopping distance and type it into the row.
+3. Choose the **network type** and the **Stop Target** category, and set **Stop Similarity (%)**. Stop Target applies to Cache Aware Offloading; YOLO always looks for a bottle.
+4. Press **START**. The robot starts exploring (`auto_on`). The bench records command time, movement start, mission end and mission time, and what stopped it (Cache Stop, Edge Stop, YOLO Stop or Manual). Using the e-stop cancels the run.
+5. Measure the distance to the object in centimetres and type it into the row.
 6. Repeat, then **Export CSV**.
 
-To emulate a slower network, enable **hops** in the top bar: each hop adds delay to MQTT commands and to YOLO frame ingest (live video is not delayed).
+To emulate a longer network path, raise the number of **hops** in the top bar. The delay is on by default at one hop. Each hop adds about 0.26 ms on average to every MQTT message and YOLO frame (live video is not delayed).
 
 ## 4. Build a reference library for edge matching
 

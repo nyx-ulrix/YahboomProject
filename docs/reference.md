@@ -1,6 +1,6 @@
 # Reference
 
-Detailed reference for the dashboard, backend API, settings and Pi scripts. Start with the [README](../README.md) and the [tutorials](tutorials.md).
+Detailed reference for the dashboard, backend API, settings and Pi scripts. Start with the [README](../README.md) and the [tutorials](tutorials.md). For how things work, see [architecture.md](architecture.md) and [implementation.md](implementation.md).
 
 Monorepo for a Yahboom robot stack:
 
@@ -51,11 +51,11 @@ The top bar has **Dashboard** and **Controller** view tabs. Robot MQTT connectio
 - **Connect** — calls `POST /api/connect` with the entered broker address (saved in browser `localStorage`)
 - **Status dot** — green when connected (hover for the active broker host)
 
-The backend also auto-connects to `MQTT_BROKER_IP` on startup. The settings modal has been removed; connection controls live only in the top bar.
+The backend also auto-connects to `MQTT_BROKER_IP` on startup.
 
 ## Default layout
 
-The default dashboard layout is **Stop Test CAO** (VIT decoder, video feed, Stop-Time Test Bench, stop button, event log). Switch layouts from the template menu in the top bar:
+The built-in default template is **Stop Test CAO**, but each load starts in YOLO mode and applies the **Stop Test YOLO** layout. Switch layouts from the template menu in the top bar:
 
 | Template | Use when |
 |----------|----------|
@@ -64,7 +64,7 @@ The default dashboard layout is **Stop Test CAO** (VIT decoder, video feed, Stop
 | **VIT View** | General VIT monitoring |
 | **LiDAR View** | LiDAR grid and SLAM |
 
-Pressing **Cache Aware** or **YOLO** on the Stop-Time Test Bench automatically switches to **Stop Test CAO** or **Stop Test YOLO** respectively (`applyStopBenchLayoutForMode()` in `testBenchStorage.ts`). On dashboard load, `syncStopModeToBackend()` restores the saved mode and matching layout.
+The picker calls the test bench **Mission Test Bench** and the decoder **Cosine Similarity Decoder**. Pressing **Cache Aware** or **YOLO** on the bench automatically switches to **Stop Test CAO** or **Stop Test YOLO** respectively (`applyStopBenchLayoutForMode()` in `testBenchStorage.ts`). On dashboard load, `syncStopModeToBackend()` sends the current mode to the backend and applies the matching layout. The cache-aware toggle always starts off, so that mode is YOLO.
 
 ## Video and VIT on the Pi
 
@@ -86,11 +86,9 @@ cd ~/YahboomProject/Yahboom\ Car/Code
 python3 VIT.py
 ```
 
-`webrtc_server.py` streams WebRTC on port `8080`, serves **`GET /frame.jpg`** (latest camera JPEG for dashboard YOLO when WebRTC is the display path), and publishes JPEG frames to `yahboom/camera/frame`. `webrtc_video_only.py` is the same camera/WebRTC path **without** MQTT frame publish or `/frame.jpg` (display-only). `VIT.py` consumes those frames, runs MobileCLIP-S1, and publishes embeddings on `yahboom/vit/embedding`. Cache-aware offloading is built into `VIT.py` — the dashboard toggles it with **`Cao_ON` / `Cao_OFF`** over MQTT (no separate `cache_aware_offloading.py` script).
+`webrtc_server.py` streams WebRTC on port `8080`, serves **`GET /frame.jpg`** (the latest camera JPEG; the dashboard doesn't poll it), and publishes JPEG frames to `yahboom/camera/frame`. `webrtc_video_only.py` is the same camera/WebRTC path **without** MQTT frame publish or `/frame.jpg` (display-only). `VIT.py` consumes those frames, runs MobileCLIP-S1, and publishes embeddings on `yahboom/vit/embedding`. Cache-aware offloading is built into `VIT.py` — the dashboard toggles it with **`Cao_ON` / `Cao_OFF`** over MQTT.
 
 The backend detects a running stream with an **HTTP probe** to port `8080` (`VIDEO_SERVER_PORT`) and exposes WebRTC via `/api/webrtc/offer`.
-
-**Removed API routes:** `POST /api/start_stream`, `POST /api/stop_stream`, `POST /api/vit/start_server`, `POST /api/vit/stop_server`.
 
 ## Yahboom Car scripts (`Yahboom Car/Code/`)
 
@@ -100,37 +98,31 @@ The backend detects a running stream with an **HTTP probe** to port `8080` (`VID
 | `webrtc_video_only.py` | Same WebRTC display stream only — no MQTT frames, no `/frame.jpg` |
 | `VIT.py` | MobileCLIP-S1 encoding, Pi cache comparison, embedding publish, `Cao_ON`/`Cao_OFF` handling |
 | `mqtt_ros_node.py` | MQTT ↔ ROS 2 bridge, autonomous explore (`auto_on`/`auto_off`), drive status |
-| `lidar_safety_node.py` | LiDAR-based obstacle safety |
+| `lidar_safety_node.py` | Obstacle stop at 0.35 m in front, warning at 0.60 m |
 | `capture_bottle_cache_multi.py` | Build `/home/pi/cache_embeddings.json` from live embeddings (multi-angle capture) |
 | `capture_reference_snapshot.py` | Save individual reference snapshots while VIT is running |
 
 **Also on the Pi (typical):** run `mqtt_ros_node.py` (and optionally `lidar_safety_node.py`) in separate terminals so movement commands and drive status reach ROS.
 
-**Repo layout notes:**
-
-- Active robot code lives in `Yahboom Car/Code/` (formerly `Used/`).
-- `Unused/cache_aware_offloading.py` and `Old_WebRTC_Server` were removed — cache-aware logic is in `VIT.py`.
-- `Yahboom Car/Embedding Snashots/` holds example embedding text dumps for reference only (not loaded at runtime).
-
 **Pi cache file:** `/home/pi/cache_embeddings.json` — create with `capture_bottle_cache_multi.py` while `VIT.py` is running, or copy from the dashboard reference library when testing cache-aware mode locally on the Pi.
 
 ## Stop bench detection modes
 
-The Stop Test Bench has a mutually exclusive **Detection Mode** toggle (**YOLO** vs **Cache Aware Offloading**). Preference is saved in browser `localStorage` (`yahboom_stop_bench_mode`).
+The Stop Test Bench has a mutually exclusive **Detection Mode** toggle (**YOLO** vs **Cache Aware Offloading**). Every page load starts in YOLO mode.
 
 | Mode | API value | What the Pi sends | Matching | Pi `Cao_*` | Who stops |
 |------|-----------|-------------------|----------|-----------|-----------|
-| **YOLO** (default) | `cloud_aware` | Every Pi embedding (for Edge path) + live video frames to backend | Backend **YOLOv8** on video; optional **Edge Stop** via browser i2i cosine match | `Cao_OFF` | **YOLO Stop** when bottle class ≥ Stop Similarity (%); **Edge Stop** when i2i match ≥ threshold |
+| **YOLO** (default) | `cloud_aware` | Every embedding (display only) and camera frames | Backend **YOLOv8** on camera frames | `Cao_OFF` | **YOLO Stop** when bottle class ≥ Stop Similarity (%) |
 | **Cache Aware Offloading (CAO)** | `cache_aware_offloading` | Cache-miss embeddings only | Browser i2i vs full reference library on miss | `Cao_ON` | Pi on cache **hit** (**Cache Stop**); dashboard on cache **miss** + match (**Edge Stop**) |
 
-**CAO (Cache Aware Offloading)** — MQTT commands use the **`Cao_*`** prefix (`Cao_ON`, `Cao_OFF`, `Cao_Ready`). The former `Cae_*` names are retired; dashboard and `VIT.py` must be deployed together.
+**CAO (Cache Aware Offloading)** — MQTT commands use the **`Cao_*`** prefix (`Cao_ON`, `Cao_OFF`, `Cao_Ready`). Keep the dashboard and `VIT.py` on the same version, because both must know these names.
 
 ### YOLO mode
 
-- Backend **`yolo_service.py`** runs Ultralytics YOLOv8 (`yolov8n.pt` by default) on frames from MQTT `yahboom/camera/frame` and HTTP poll fallback to `http://<pi>:8080/frame.jpg`.
+- Backend **`yolo_service.py`** runs Ultralytics YOLOv8 (`yolov8n.pt` by default) on frames from MQTT `yahboom/camera/frame`. If `VIDEO_USE_MJPEG_RELAY` is on, the MJPEG relay can also supply frames.
 - YOLO inference runs only when test-bench mode is `cloud_aware`; it pauses in CAO mode.
-- When **hops** backhaul simulation is enabled, YOLO frame ingest gets hop delay (live WebRTC video is not delayed).
-- **`useYoloBottleStop()`** polls `/api/yolo/status` and fires **YOLO Stop** when the stop-target class (default bottle) meets the Stop Similarity threshold.
+- The backhaul delay (on by default at one hop) also applies to each YOLO frame. Live WebRTC video is not delayed.
+- **`useYoloBottleStop()`** polls `/api/yolo/status` and fires **YOLO Stop** when a `bottle` detection meets the Stop Similarity threshold. The class is fixed in code; **Stop Target** does not change it.
 - Widget: **YOLO Model** — latched readings, paused state when CAO is active.
 
 ### CAO / Edge (image-to-image) mode
@@ -141,14 +133,18 @@ Flow:
 
 - **Pi** encodes camera frames and publishes embeddings on MQTT (`yahboom/vit/embedding`).
 - **Backend** relays each embedding to `GET /api/vit/client/latest_embedding` (no live matching).
-- **Browser** (`useClientReferenceDetection`) polls embeddings every 180 ms, scans the **full reference library** (`GET /api/vit/reference/library`), runs i2i match (`Yahboom Dashboard/src/lib/clientVit/`), and POSTs the result to `/api/vit/client/match_result`.
+- **Browser** (`useCosineSimilarityCheck`) polls embeddings every 180 ms, scans the **full reference library** (`GET /api/vit/reference/library`), runs i2i match (`Yahboom Dashboard/src/lib/clientVit/`), and POSTs the result to `/api/vit/client/match_result`.
 - **Edge Stop:** `useCloudAwareStopLabelEstop()` polls `/api/vit/status` every 500 ms and fires when `reference_match.stop_hit` is true and similarity ≥ Stop Similarity (%). Only the **Stop Target** category (default `target_bottle`) qualifies.
 
 Live detection never encodes images on the dashboard host. The optional **Upload Embeddings** widget can encode static images on the backend when `torch` + `open_clip_torch` are installed.
 
 ## Environment
 
-A `.env` file in **`Yahboom Dashboard/`** configures both frontend and backend. Copy `Yahboom Dashboard/.env.example` to `.env`; `.env` is gitignored and must never be committed. Common variables:
+A `.env` file in **`Yahboom Dashboard/`** configures both frontend and backend. Copy `Yahboom Dashboard/.env.example` to `.env`; `.env` is gitignored and must never be committed.
+
+**Delete or comment out any line you leave blank.** A blank value isn't the same as a missing one: `FLASK_PORT=` with nothing after it stops the backend with `ValueError: invalid literal for int()`. The `PI_VIDEO_*` lines in the example file are not read by anything.
+
+Common variables:
 
 | Variable | Purpose |
 |----------|---------|
@@ -177,7 +173,10 @@ A `.env` file in **`Yahboom Dashboard/`** configures both frontend and backend. 
 | `YOLO_MODEL` | Weights filename (default `yolov8n.pt`) |
 | `YOLO_CONFIDENCE` | Detection confidence floor (default `0.25`) |
 | `YOLO_IMGSZ` | Inference input size (default `640`) |
-| `YOLO_INFERENCE_INTERVAL_SEC` | Min seconds between YOLO runs (default `0.4`) |
+| `YOLO_INFERENCE_INTERVAL_SEC` | Read but has no effect |
+| `SLAM_LINEAR_MPS` / `SLAM_ANGULAR_RPS` | Speeds SLAM assumes for a command (defaults `0.25`, `1.1`) |
+| `SLAM_MAP_SIZE_M` / `SLAM_RESOLUTION_M` | Starting map size and cell size (defaults `20`, `0.05`) |
+| `EVENT_LOG_MAX` | Event-log limit; `0` keeps everything (default `0`) |
 | `YOLO_READINGS_STALE_MS` | Widget stale threshold (default `5000`) |
 
 ## Build
@@ -195,7 +194,7 @@ Widgets are added from the picker (**P**). Key control widgets:
 | Widget | Purpose |
 |--------|---------|
 | **ROS Auto Button** | Sends `auto_on` / `auto_off` to the Pi (`toggleRosAuto()`). Label: **EXPLORE** / **STOP EXPLORING**. |
-| **Stop-Time Test Bench** | Measures stop time after explore. YOLO vs CAO modes; Pi timestamps; CSV export. Auto-switches layout on mode buttons. |
+| **Stop-Time Test Bench** | Runs and times repeated missions in YOLO or CAO mode, with CSV export. Switches layout with the mode. |
 | **YOLO Model** | Live YOLOv8 detections from `/api/yolo/status` (latched display; paused in CAO mode). |
 | **Live Reference Capture** | Save the latest Pi MQTT embedding into a named category in the reference library. |
 | **Upload Embeddings** | Encode a static image on the dashboard backend and save it to the reference library (requires `torch` + `open_clip_torch`). |
@@ -203,17 +202,17 @@ Widgets are added from the picker (**P**). Key control widgets:
 
 ### Stop-Time Test Bench
 
-Located in `Yahboom Dashboard/src/app/components/Widgets.tsx` (`StopTestBenchWidget`). Stop-mode logic: `Yahboom Dashboard/backend/app/routes/test_bench_routes.py`, `Yahboom Dashboard/backend/app/services/vit/yolo_aware_estop.py` (stop-mode registry; formerly `cloud_aware_estop.py`), `Yahboom Dashboard/backend/app/services/yolo_service.py`. Cache-aware readiness comes from retained MQTT on `yahboom/cache_aware/ready` (no SSH log probe). Pi embedding relay: `vit_service.py`; client image-to-image: `src/lib/clientVit/` + `useClientReferenceDetection.ts`; **Edge Stop:** `src/lib/yoloStopLabelEstop.ts` (formerly `cloudAwareStopLabelEstop.ts`) via `useCloudAwareStopLabelEstop()`; **YOLO Stop:** `src/lib/yoloBottleStop.ts` via `useYoloBottleStop()` in `src/app/hooks.ts`. Layout sync: `applyStopBenchLayoutForMode()` / `syncStopModeToBackend()` in `testBenchStorage.ts`.
+Located in `Yahboom Dashboard/src/app/components/Widgets.tsx` (`StopTestBenchWidget`). Stop-mode logic: `Yahboom Dashboard/backend/app/routes/test_bench_routes.py`, `Yahboom Dashboard/backend/app/services/vit/yolo_aware_estop.py` (stop-mode registry), `Yahboom Dashboard/backend/app/services/yolo_service.py`. Cache-aware readiness comes from retained MQTT on `yahboom/cache_aware/ready` (no SSH log probe). Pi embedding relay: `vit_service.py`; client image-to-image: `src/lib/clientVit/` + `useCosineSimilarityCheck.ts`; **Edge Stop:** `src/lib/yoloStopLabelEstop.ts` via `useCloudAwareStopLabelEstop()`; **YOLO Stop:** `src/lib/yoloBottleStop.ts` via `useYoloBottleStop()` in `src/app/hooks.ts`. Layout sync: `applyStopBenchLayoutForMode()` / `syncStopModeToBackend()` in `testBenchStorage.ts`.
 
 **Purpose:** Run repeated stop-time experiments, compare stop modes, and export results as CSV.
 
 #### Detection modes (mutually exclusive)
 
-Default: **YOLO**. Preference is saved in browser `localStorage` (`yahboom_stop_bench_mode`).
+Default on every page load: **YOLO**.
 
 | Mode | API value | Behaviour |
 |------|-----------|-----------|
-| **YOLO** (default) | `cloud_aware` | Pi sends every embedding (`Cao_OFF`). Backend runs YOLOv8 on live video frames. **YOLO Stop** when bottle detection ≥ Stop Similarity (%). **Edge Stop** still available via browser i2i match on Pi embeddings. Layout: **Stop Test YOLO**. |
+| **YOLO** (default) | `cloud_aware` | Pi sends every embedding (`Cao_OFF`). Backend runs YOLOv8 on live video frames. **YOLO Stop** when bottle detection ≥ Stop Similarity (%). Edge Stop is off in this mode. Layout: **Stop Test YOLO**. |
 | **Cache Aware Offloading (CAO)** | `cache_aware_offloading` | Pi checks its own cache and stops on a **hit** (**Cache Stop**). On a **cache miss** the Pi publishes the embedding; the **browser** runs i2i match and the dashboard stops (**Edge Stop**). Publishes `Cao_ON`; START waits for `Cao_Ready`. YOLO inference is paused. Layout: **Stop Test CAO**. |
 
 Selecting a mode publishes the matching `Cao_ON` / `Cao_OFF` command, mirrors the mode into `vit_service` and `yolo_service` (`POST /api/test_bench/cache_aware`), and switches the dashboard layout template.
@@ -236,15 +235,15 @@ START is disabled when:
 - Detection mode is switching (`SENDING COMMAND` pill)
 - **Cache Aware Offloading:** the Pi has not confirmed cache-aware ready yet
 
-In Cache Aware Offloading, START unlocks when the Pi confirms readiness (`Cao_Ready`, surfaced via retained MQTT on `yahboom/cache_aware/ready`). The test bench reads this through `cache_aware_mqtt_ready` / `cache_script_running` in `GET /api/test_bench/stop_mode` — not via SSH log tailing. VIT encoder and video must be running on the Pi (`webrtc_server.py`) so the Pi produces embeddings. For display-only WebRTC without MQTT/`/frame.jpg` frames, use `webrtc_video_only.py` instead (YOLO/VIT will not receive frames).
+In Cache Aware Offloading, START unlocks when the Pi confirms readiness (`Cao_Ready`, surfaced via retained MQTT on `yahboom/cache_aware/ready`). The test bench reads this through `cache_aware_mqtt_ready` / `cache_script_running` in `GET /api/test_bench/stop_mode` — not via SSH log tailing. VIT encoder and video must be running on the Pi (`webrtc_server.py`) so the Pi produces embeddings. For display-only WebRTC without MQTT/`/frame.jpg` frames, use `webrtc_video_only.py` instead (YOLO and VIT will not receive frames).
 
 #### How a run works
 
 1. Select **network type** and **stop mode**, then press **START** — sends `auto_on` (same as **EXPLORE**).
 2. **Command time** — Pi clock when START is pressed.
 3. **Movement start** — when the Pi publishes a movement drive-status on `yahboom/drive/status`.
-4. **Stop** — Pi drive-status halt, e-stop, or bottle detection (Pi cache hit and/or client i2i per mode).
-5. Enter **stopping distance** (m) per row after each run.
+4. **Mission end** — when the Pi confirms that auto mode is off, whichever stop caused it. An e-stop cancels the run instead.
+5. Enter **Distance of Object** (cm) per row after each run.
 
 #### Image-to-image reference matching (client)
 
@@ -255,40 +254,64 @@ Detection uses **image-to-image** matching in the **browser**, not CLIP text lab
 - **Live Reference Capture** widget — save relayed Pi embeddings into categorized folders (default category `target_bottle`).
 - **Upload Embeddings** widget — encode a static image on the dashboard backend and save it to the library.
 - **Stop Target** dropdown on the Stop Test Bench — choose which category qualifies for Edge Stop (persisted in browser `localStorage`).
-- Keep **`Cao_OFF`** for YOLO mode so every embedding is relayed for Edge matching.
+- `Cao_OFF` belongs to YOLO mode; the browser does no matching there.
 - Keep **`Cao_ON`** for CAO mode so the Pi filters to cache misses only.
 
 **Stop rule:**
 
-- **YOLO:** YOLOv8 bottle class ≥ Stop Similarity (%) triggers **YOLO Stop**; browser i2i can still trigger **Edge Stop** on Pi embeddings.
+- **YOLO:** YOLOv8 bottle class ≥ Stop Similarity (%) triggers **YOLO Stop**. Edge Stop is off.
 - **CAO:** Pi stops on cache hit locally (**Cache Stop**); on cache miss the browser matches the forwarded embedding against the library (**Edge Stop**).
 - Edge path POSTs match results to `/api/vit/client/match_result`; `/api/vit/status` is polled and, on `stop_hit === true` and similarity ≥ threshold after START, sends `auto_off` + `stop`.
 - Armed only after START (pre-START detections are ignored).
-- Implemented in `useClientReferenceDetection.ts` + `yoloStopLabelEstop.ts` (`processVitStatusForStopLabelEstop`) and `yoloBottleStop.ts` (`useYoloBottleStop`).
+- Implemented in `useCosineSimilarityCheck.ts` + `yoloStopLabelEstop.ts` (`processVitStatusForStopLabelEstop`) and `yoloBottleStop.ts` (`useYoloBottleStop`).
 
 #### Timing and CSV
 
-- Stored timestamps use the **Pi clock** from MQTT, not the browser.
-- Live timer extrapolates between Pi samples (display only).
-- **CSV columns:** Run, Command Time (Pi), Movement Start (Pi), Stop Time (Pi), Command-to-Move (ms), Stop Duration (ms), Stop Time (s), Stopping Distance (m), Network Type, Stop Mode, Stopped by.
+- Command Time, Movement Start and Mission End use the **Pi clock**.
+- **Mission Time** uses the browser's clock, from pressing START to the end of the run. It includes the time spent exploring, so it isn't the delay from detection to stop.
+- **CSV columns:** Run, Command Time (Raspberry Pi), Movement Start (Raspberry Pi), Mission End (Raspberry Pi), Command to Move (milliseconds), Mission Time (milliseconds), Mission Time (seconds), Distance of Object (centimeters), Network Type, Detector Mode, Stopped By, Detection Confidence (percent).
+- Files are named `mission_time_test_*.csv`. Runs are kept in `localStorage`.
 
 ### Autonomous mode (Pi only)
 
 Autonomous driving is **only** via the Pi: press **EXPLORE** or send `auto_on` to `yahboom/cmd`. The Pi’s `auto_movement_logic()` in `Yahboom Car/Code/mqtt_ros_node.py` handles obstacle avoidance.
 
-Client-side explore autopilot (`CLIENT AUTO` widget, `useClientAutoPilot()`, `toggleClientExplore()`) has been removed.
+### Backend: robot API
 
-### Backend: drive status API
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/api/connect` | Body `{ "ip": "<broker host>" }` — connect to a broker. Ignored in simulator mode |
+| `POST` | `/api/send_command` | Body `{ "command": "fwd" }` — `400` if missing or unknown, `403` while the e-stop is latched, `503` when not connected |
+| `POST` | `/api/estop` | Body `{ "active": true \| false }` — latch or release the e-stop |
+| `GET` | `/api/status` | Connection, e-stop and stream state; also the health check |
+| `GET` | `/api/events` | Event log |
+| `GET` | `/api/safety_status`, `/api/safety_topic_status` | LiDAR safety state |
+| `GET` | `/api/grid_status` | Latest 120 × 120 grid and sector distances |
+| `GET` | `/api/drive_status` | Latest drive JSON from `yahboom/drive/status`: `status`, `robotTimestamp`, `auto_mode`, `estop` and more |
+| `GET` | `/api/config` | Settings the frontend needs |
 
-- **`GET /api/drive_status`** — latest Pi drive JSON: `status`, `robotTimestamp`, `auto_mode`, `estop`, etc.
-- Topic: `yahboom/drive/status` (`MQTT_DRIVE_STATUS_TOPIC` in `config.py`).
+### SLAM API
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/slam/map` | Map, pose and trajectory; `?crop=1` returns only the mapped area |
+| `GET` | `/api/slam/status` | Scan counts, confidence and pose |
+| `POST` | `/api/slam/reset` | Clear the map |
+| `POST` | `/api/slam/connect` | Connect SLAM to a broker |
+
+### Backhaul API
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/backhaul/config` | Model values, `enabled`, and one sampled delay |
+| `POST` | `/api/backhaul/config` | Body `{ "h": 3 }` and/or `{ "enabled": false }`. `h` must be a whole number of at least 1 and is saved to `backhaul_config.json` |
 
 ### Backend: test bench API
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/api/test_bench/stop_mode` | Current mode and Pi cache-aware status. Use `?force=1` to bypass probe cache. |
-| `POST` | `/api/test_bench/stop_mode` | Body `{ "mode": "cache_aware_offloading" \| "cloud_aware" }` — set mode; mirrors into `vit_service`. |
+| `GET` | `/api/test_bench/stop_mode` | Current mode and Pi cache-aware status. |
+| `POST` | `/api/test_bench/stop_mode` | Body `{ "mode": "cache_aware_offloading" \| "cloud_aware" }` — set the mode in `vit_service` and `yolo_service`. Doesn't send `Cao_ON` or `Cao_OFF`. |
 | `POST` | `/api/test_bench/cache_aware` | Body `{ "on": true \| false }` — publish `Cao_ON` / `Cao_OFF` to `VIT.py` and set the mode. |
 | `GET` / `DELETE` | `/api/test_bench/latest_detection` | Latest Pi cache-aware detection from MQTT `yahboom/detect/status` (`DELETE` clears it). |
 
@@ -310,6 +333,8 @@ Implemented in `Yahboom Dashboard/backend/app/routes/test_bench_routes.py`, `Yah
 | `GET` | `/api/vit/client/latest_embedding` | Latest Pi embedding relayed to browser (dedupe on `seq`) |
 | `GET` | `/api/vit/reference/library` | Full reference library for browser i2i scan (all categories at an embedding size) |
 | `GET` / `POST` | `/api/vit/reference/stop_category` | Get or set the category that qualifies for cloud stop |
+| `GET` / `POST` | `/api/vit/reference/stop_threshold` | Get or set the similarity needed for a stop |
+| `GET` | `/api/vit/reference/status` | State of the reference store |
 | `GET` | `/api/vit/reference/active` | Legacy active reference copy (`reference_embeddings.json`) |
 | `POST` | `/api/vit/reference/capture` | Save latest relayed Pi embedding to a category |
 | `POST` | `/api/vit/reference/activate` | Copy a category to `reference_embeddings.json` (used by embedding-size slider sync) |
@@ -332,26 +357,6 @@ Implemented in `Yahboom Dashboard/backend/app/routes/test_bench_routes.py`, `Yah
 | `POST` | `/api/yolo/clear` | Clear YOLO session history |
 
 Implemented in `Yahboom Dashboard/backend/app/services/yolo_service.py`, `Yahboom Dashboard/backend/app/routes/yolo_routes.py`.
-
-## Graphify knowledge graph
-
-This repo maintains a local code knowledge graph under **`graphify-out/`** (gitignored). Cursor agents use it via `.cursor/rules/graphify.mdc` to navigate cross-file dependencies before reading source.
-
-| Command | Purpose |
-|---------|---------|
-| `graphify update .` | Re-extract AST graph after code changes (no API cost) |
-| `graphify query "<question>"` | Scoped subgraph for architecture questions |
-| `graphify path "<A>" "<B>"` | Dependency path between two symbols |
-| `graphify explain "<concept>"` | Nodes related to a concept |
-
-Key symbols for recent stop-bench work:
-
-- **`stop_test_cao`** / **`stop_test_yolo`** — layout templates in `store.ts`
-- **`applyStopBenchLayoutForMode()`** — mode → layout switch in `testBenchStorage.ts`
-- **`YoloService`** — backend YOLOv8 on live frames (`yolo_service.py`)
-- **`Cao_ON` / `Cao_OFF` / `Cao_Ready`** — MQTT cache-aware commands in `VIT.py` and `mqtt_service.py`
-
-Open `graphify-out/GRAPH_REPORT.md` for community hubs, god nodes, and import cycles. Run `graphify update .` after modifying code so the graph stays current.
 
 ## Scripts
 

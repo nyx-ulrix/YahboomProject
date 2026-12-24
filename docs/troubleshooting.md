@@ -17,6 +17,9 @@ Harmless unless you want YOLO mode. Install the full `requirements.txt`, or set 
 **Startup is slow (10-20 s) on Windows.**
 NumPy and SciPy import slowly on first run, and the full install also loads PyTorch. Wait for `Running on http://...`.
 
+**`ValueError: invalid literal for int() with base 10: ''` at startup.**
+A numeric setting in `.env` is blank, for example `FLASK_PORT=`. Give it a value or delete the line.
+
 ## Connection
 
 **The status dot stays red.**
@@ -28,7 +31,7 @@ NumPy and SciPy import slowly on first run, and the full install also loads PyTo
 The e-stop is latched, either by you or by the LiDAR safety node. Press resume on the Emergency Stop widget. Camera, `stop`, `auto_off` and e-stop commands still work while latched.
 
 **The robot stops by itself near walls.**
-That is `lidar_safety_node.py` (or the simulator) latching the e-stop at 0.30 m. Back away or turn, then resume.
+That is `lidar_safety_node.py` latching the e-stop at 0.35 m (0.30 m in the simulator). Press resume, then back away. During auto-explore the real robot only pauses and turns away.
 
 ## Video and vision
 
@@ -42,7 +45,7 @@ YOLO only runs in the YOLO detection mode; it pauses in Cache Aware Offloading m
 START waits for the Pi to publish `Cao_Ready` on `yahboom/cache_aware/ready`. Make sure `VIT.py` is running and `/home/pi/cache_embeddings.json` exists.
 
 **Edge Stop never fires.**
-Check the **Stop Target** category has samples at the current embedding size, and that the similarity threshold is not set above what you see in the VIT decoder widget.
+It works only in Cache Aware Offloading mode, after START, with the dashboard open. Check the **Stop Target** category has samples at the current embedding size, and that the similarity threshold is not set above what you see in the VIT decoder widget.
 
 ## SLAM
 

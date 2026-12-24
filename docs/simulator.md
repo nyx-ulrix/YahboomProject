@@ -1,6 +1,6 @@
 # Simulator mode (`SIM_ROBOT=1`)
 
-`Yahboom Dashboard/backend/sim_robot.py` lets the dashboard run with no robot, no Raspberry Pi and no MQTT broker. It exists for demos, the hosted portfolio build and frontend work away from the lab.
+`Yahboom Dashboard/backend/sim_robot.py` lets the dashboard run with no robot, no Raspberry Pi and no MQTT broker. It exists for demos, the [hosted demo](https://yahboom.liewjiaen.com) and frontend work away from the lab.
 
 ## How it works
 
@@ -14,7 +14,7 @@
 | `yahboom/grid` | 120 x 120 robot-centric occupancy grid (5 cm cells, -1 unknown / 0 free / 1 occupied) plus sector distances, `auto_mode`, `estop_active`, `timestamp` | `mqtt_ros_node.publish_grid_mqtt` |
 | `yahboom/drive/status` | `status` (`moving_forward`, `turning_left`, `stopped`, `estop_active`, `auto_exploring`...) plus distances | `mqtt_ros_node.publish_drive_status` |
 | `yahboom/safety/status` | `clear` / `warning` / `blocked,distance=0.27m,estop=...,auto=...` | `lidar_safety_node.publish_status` |
-| `yahboom/cmd` | `estop_on` when the robot would drive into something closer than 0.30 m | `lidar_safety_node` safety latch |
+| `yahboom/cmd` | `estop_on` when the robot would drive into something closer than 0.30 m | `lidar_safety_node` safety latch (0.35 m on the real robot, and only in manual driving) |
 
 ## What it simulates
 
