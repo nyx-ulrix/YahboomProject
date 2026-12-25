@@ -34,7 +34,7 @@ The decisions that shape the code, with what each one costs. They were written u
 **July 2026**
 
 - **Context.** A missed embedding still has to be compared with the larger reference library.
-- **Decision.** The backend relays embeddings, and the browser computes cosine similarity. Commit `ef97e18` (14 July) moved the cache to image-to-image matching only.
+- **Decision.** The backend relays embeddings, and the browser computes cosine similarity. Commit `a78e615` (14 July) moved the cache to image-to-image matching only.
 - **Trade-off.** The backend needs no vision model for this mode. In return, Edge Stop only works while a dashboard tab is open, and it waits for the next poll (180 ms).
 
 ## ADR 4: Use YOLOv8n for the server-side mode
